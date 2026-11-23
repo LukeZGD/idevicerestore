@@ -5054,7 +5054,7 @@ logger(LL_DEBUG, "%s: type = %s\n", __func__, type);
 		}
 
 		else if (!strcmp(type, "BasebandData")) {
-			if (client->flags & FLAG_EXCLUDE) {
+			if (client->flags & FLAG_DEAD_BB) {
 				logger(LL_ERROR, "Device requested BasebandData although baseband flashing was disabled\n");
 				return -1;
 			}
@@ -5980,9 +5980,13 @@ int restore_device(struct idevicerestore_client_t* client, plist_t build_identit
 
 	if (client->flags & FLAG_EXCLUDE) {
 		plist_dict_set_item(opts, "FlashNOR", plist_new_bool(0));
+		logger(LL_INFO, "NOR flashing is disabled for this restore\n");
+	}
+
+	if (client->flags & FLAG_DEAD_BB) {
 		plist_dict_set_item(opts, "FlashBaseband", plist_new_bool(0));
 		plist_dict_set_item(opts, "UpdateBaseband", plist_new_bool(0));
-		logger(LL_INFO, "NOR and baseband flashing are disabled for this restore\n");
+		logger(LL_INFO, "Baseband flashing is disabled for this restore\n");
 	}
 
 	// Added for iOS 18.0 and macOS 15.0

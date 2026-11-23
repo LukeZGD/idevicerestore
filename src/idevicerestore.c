@@ -80,6 +80,7 @@ static struct option longopts[] = {
 	{ "latest",         no_argument,       NULL, 'l' },
 	{ "server",         required_argument, NULL, 's' },
 	{ "exclude",        no_argument,       NULL, 'x' },
+	{ "dead-bb",        no_argument,       NULL, 'o' },
 	{ "shsh",           no_argument,       NULL, 't' },
 	{ "keep-pers",      no_argument,       NULL, 'k' },
 #ifdef HAVE_LIMERA1N
@@ -162,7 +163,8 @@ static void usage(int argc, char* argv[], int err)
 	"  -c, --custom          Restore with a custom firmware (requires bootrom exploit)\n" \
 	"  -w, --downgrade       Downgrade with a custom firmware\n" \
 	"  -s, --server URL      Override default signing server request URL\n" \
-	"  -x, --exclude         Exclude nor/baseband upgrade (legacy devices)\n" \
+	"  -x, --exclude         Disable NOR flashing (legacy devices)\n" \
+	"  -o, --dead-bb         Disable baseband flashing (legacy devices)\n" \
 	"  -t, --shsh            Fetch TSS record and save to .shsh file, then exit\n" \
 	"  -z, --no-restore      Do not restore and end after booting to the ramdisk\n" \
 	"  -k, --keep-pers       Write personalized components to files for debugging\n" \
@@ -1988,7 +1990,7 @@ int main(int argc, char* argv[])
 #define P_FLAG ""
 #endif
 
-	while ((opt = getopt_long(argc, argv, "dhcwes:xtli:u:nC:kyPRT:zv" P_FLAG, longopts, &optindex)) > 0) {
+	while ((opt = getopt_long(argc, argv, "dhcwes:xotli:u:nC:kyPRT:zv" P_FLAG, longopts, &optindex)) > 0) {
 		switch (opt) {
 		case 'h':
 			usage(argc, argv, 0);
@@ -2048,6 +2050,10 @@ int main(int argc, char* argv[])
 
 		case 'x':
 			client->flags |= FLAG_EXCLUDE;
+			break;
+
+		case 'o':
+			client->flags |= FLAG_DEAD_BB;
 			break;
 
 		case 'l':
