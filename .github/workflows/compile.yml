@@ -1,9 +1,9 @@
 name: Compile idevicerestore
-# on: [push]
-on:
-  push:
-    branches:
-      - master
+on: [push]
+# on:
+#   push:
+#     branches:
+#       - master
 jobs:
   linux-limd:
     strategy:
