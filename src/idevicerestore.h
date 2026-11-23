@@ -48,6 +48,7 @@ extern "C" {
 #define FLAG_IGNORE_ERRORS   (1 << 12)
 #define FLAG_KEEP_PERS       (1 << 13)
 #define FLAG_DOWNGRADE       (1 << 14)
+#define FLAG_DEAD_BB         (1 << 15)
 #define FLAG_IN_PROGRESS     (1 << 30)
 
 #define RESTORE_VARIANT_ERASE_INSTALL      "Erase Install (IPSW)"
