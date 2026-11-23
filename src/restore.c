@@ -5048,19 +5048,20 @@ logger(LL_DEBUG, "%s: type = %s\n", __func__, type);
 					return -1;
 				}
 			} else {
-				logger(LL_ERROR, "Device requested NORData although NOR flashing was disabled\n");
-				return -1;
+				logger(LL_INFO, "Device requested NORData although NOR flashing was disabled\n");
+				return 0;
 			}
 		}
 
 		else if (!strcmp(type, "BasebandData")) {
-			if (client->flags & FLAG_DEAD_BB) {
-				logger(LL_ERROR, "Device requested BasebandData although baseband flashing was disabled\n");
-				return -1;
-			}
-			if(restore_send_baseband_data(client, message) < 0) {
-				logger(LL_ERROR, "Unable to send baseband data\n");
-				return -1;
+			if ((client->flags & FLAG_DEAD_BB) == 0) {
+				if(restore_send_baseband_data(client, message) < 0) {
+					logger(LL_ERROR, "Unable to send baseband data\n");
+					return -1;
+				}
+			} else {
+				logger(LL_INFO, "Device requested BasebandData although baseband flashing was disabled\n");
+				return 0;
 			}
 		}
 
