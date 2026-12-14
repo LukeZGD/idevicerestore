@@ -64,13 +64,13 @@ if [[ $OSTYPE == "linux"* ]]; then
 
     echo "Cloning git repos and other deps"
     git clone --filter=blob:none https://github.com/lzfse/lzfse
-    git clone --filter=blob:none https://github.com/libimobiledevice/libplist
-    git clone --filter=blob:none https://github.com/libimobiledevice/libimobiledevice-glue
-    git clone --filter=blob:none https://github.com/libimobiledevice/libtatsu
+    git clone --filter=blob:none https://github.com/LukeZGD/libplist
+    git clone --filter=blob:none https://github.com/LukeZGD/libimobiledevice-glue
+    git clone --filter=blob:none https://github.com/LukeZGD/libtatsu
     git clone --filter=blob:none https://github.com/LukeZGD/libusbmuxd
     git clone --filter=blob:none https://github.com/LukeZGD/libimobiledevice
     git clone --filter=blob:none https://github.com/LukeZGD/libirecovery
-    # git clone --filter=blob:none https://github.com/libimobiledevice/idevicerestore # uncomment line for latest idr
+    # git clone --filter=blob:none https://github.com/LukeZGD/idevicerestore # uncomment line for latest idr
     git clone --filter=blob:none https://github.com/nih-at/libzip -b v1.11.4
     # 7_65_3 for old ssl, 8_17_0 for pre-3.0 ssl, 8_21_0 for latest
     git clone --filter=blob:none https://github.com/curl/curl -b curl-7_65_3
@@ -162,9 +162,9 @@ if [[ $OSTYPE == "linux"* ]]; then
         cd $FR_BASE
         echo "Downloading more deps and utils"
         git clone --filter=blob:none https://github.com/GNOME/libxml2 -b v2.15.3
-        git clone --filter=blob:none https://github.com/libimobiledevice/libideviceactivation
-        git clone --filter=blob:none https://github.com/libimobiledevice/ideviceinstaller
-        git clone --filter=blob:none https://github.com/libimobiledevice/usbmuxd
+        git clone --filter=blob:none https://github.com/LukeZGD/libideviceactivation
+        git clone --filter=blob:none https://github.com/LukeZGD/ideviceinstaller
+        git clone --filter=blob:none https://github.com/LukeZGD/usbmuxd
 
         echo "Building libxml2..."
         cd $FR_BASE
@@ -229,10 +229,10 @@ elif [[ $OSTYPE == "msys" ]]; then
     export BEGIN_LDFLAGS="-Wl,--allow-multiple-definition"
 
     echo "Cloning git repos and other deps"
-    git clone --filter=blob:none https://github.com/libimobiledevice/libplist
-    git clone --filter=blob:none https://github.com/libimobiledevice/libusbmuxd
-    git clone --filter=blob:none https://github.com/libimobiledevice/libimobiledevice
-    git clone --filter=blob:none https://github.com/libimobiledevice/libirecovery
+    git clone --filter=blob:none https://github.com/LukeZGD/libplist
+    git clone --filter=blob:none https://github.com/LukeZGD/libusbmuxd
+    git clone --filter=blob:none https://github.com/LukeZGD/libimobiledevice
+    git clone --filter=blob:none https://github.com/LukeZGD/libirecovery
     git clone --filter=blob:none https://github.com/madler/zlib
     wget https://github.com/curl/curl/archive/refs/tags/curl-7_76_1.zip
 
