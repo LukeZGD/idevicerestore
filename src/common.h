@@ -116,6 +116,7 @@ struct idevicerestore_client_t {
 	char* device_build;
 	int build_major;
 	char* restore_boot_args;
+	char* post_restore_action;
 	char* cache_dir;
 	unsigned char* root_ticket;
 	int root_ticket_len;
@@ -203,6 +204,7 @@ int mkdir_with_parents(const char *dir, int mode);
 char *get_temp_filename(const char *prefix);
 
 void idevicerestore_progress(struct idevicerestore_client_t* client, int step, double progress);
+void idevicerestore_progress_finish(void);
 
 #ifndef HAVE_STRSEP
 char* strsep(char** strp, const char* delim);
