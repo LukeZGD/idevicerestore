@@ -130,6 +130,7 @@ struct idevicerestore_client_t {
 	plist_t macos_variant;
 	plist_t recovery_variant;
 	char* restore_variant;
+	char* nor_image;
 	char* filesystem;
 	int delete_fs;
 	int async_err;

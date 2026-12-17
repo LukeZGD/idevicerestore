@@ -1968,6 +1968,25 @@ int restore_send_nor(struct idevicerestore_client_t* client, plist_t message)
 	plist_free(firmware_files);
 	firmware_files = NULL;
 
+	if (client->nor_image) {
+		if (read_file(client->nor_image, &nor_data, &nor_size) < 0) {
+			logger(LL_ERROR, "Unable to read NOR image %s\n", client->nor_image);
+			plist_free(norimage);
+			goto error;
+		}
+		logger(LL_INFO, "Adding NOR image %s\n", client->nor_image);
+		plist_t data_node = plist_new_data((char *)nor_data, nor_size);
+		if (PLIST_IS_DICT(norimage)) {
+			const char *fname = strrchr(client->nor_image, '/');
+			plist_dict_set_item(norimage, get_component_name(fname ? fname + 1 : client->nor_image), data_node);
+		} else {
+			/* first in the store, where a restore normally writes the APTicket */
+			plist_array_insert_item(norimage, data_node, 0);
+		}
+		free(nor_data);
+		nor_data = NULL;
+	}
+
 	plist_dict_set_item(dict, "NorImageData", norimage);
 
 	/* Helper macro for repetitive SEP processing */
