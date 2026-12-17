@@ -97,6 +97,7 @@ static struct option longopts[] = {
 	{ "ignore-errors",  no_argument,       NULL,  1  },
 	{ "variant",        required_argument, NULL,  2  },
 	{ "logfile",        required_argument, NULL,  3  },
+	{ "nor-image",      required_argument, NULL,  5  },
 #ifdef __APPLE__
 	{ "exclusive-usb",  no_argument,       NULL,  4  },
 #endif
@@ -172,6 +173,7 @@ static void usage(int argc, char* argv[], int err)
 	"  -T, --ticket PATH     Use file at PATH to send as AP ticket\n" \
 	"  --variant VARIANT     Use given VARIANT to match the build identity to use,\n" \
         "                        e.g. 'Customer Erase Install (IPSW)'\n" \
+	"  --nor-image PATH      Also flash the img3 file at PATH to NOR (legacy devices)\n" \
 	"  --ignore-errors       Try to continue the restore process after certain\n" \
 	"                        errors (like a failed baseband update)\n" \
 	"                        WARNING: This might render the device unable to boot\n" \
@@ -1828,6 +1830,7 @@ void idevicerestore_client_free(struct idevicerestore_client_t* client)
 		plist_free(client->preflight_info);
 	}
 	free(client->restore_variant);
+	free(client->nor_image);
 	free(client);
 }
 
@@ -2154,6 +2157,11 @@ int main(int argc, char* argv[])
 		case 2:
 			free(client->restore_variant);
 			client->restore_variant = strdup(optarg);
+			break;
+
+		case 5:
+			free(client->nor_image);
+			client->nor_image = strdup(optarg);
 			break;
 
 		case 3:
