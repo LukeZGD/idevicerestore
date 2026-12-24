@@ -210,6 +210,7 @@ jobs:
 
               if [[ "$repo" == "libimobiledevice" ]]; then
                 ./configure \
+                  --build="$(gcc -dumpmachine)" \
                   --host="$host" \
                   --prefix="$prefix" \
                   --enable-shared \
@@ -217,6 +218,7 @@ jobs:
                   "${openssl_args[@]}"
               else
                 ./configure \
+                  --build="$(gcc -dumpmachine)" \
                   --host="$host" \
                   --prefix="$prefix" \
                   --enable-shared \
