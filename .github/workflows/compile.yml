@@ -157,15 +157,15 @@ jobs:
             mkdir -p "$prefix" "$build"
 
             export MACOSX_DEPLOYMENT_TARGET="$min_version"
-            export CC="$llvm/clang --target=$host"
-            export CXX="$llvm/clang++ --target=$host"
+            export CC="$llvm/clang --target=$host -fuse-ld=lld"
+            export CXX="$llvm/clang++ --target=$host -fuse-ld=lld"
             export AR="$llvm/llvm-ar"
             export RANLIB="$llvm/llvm-ranlib"
             export STRIP="$llvm/llvm-strip"
 
             export CFLAGS="--sysroot=$sdk -arch $arch -mmacosx-version-min=$min_version"
             export CXXFLAGS="$CFLAGS"
-            export LDFLAGS="--sysroot=$sdk -arch $arch -mmacosx-version-min=$min_version"
+            export LDFLAGS="-fuse-ld=lld --sysroot=$sdk -arch $arch -mmacosx-version-min=$min_version"
 
             export PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig"
             export PKG_CONFIG_PATH="$prefix/lib/pkgconfig"
