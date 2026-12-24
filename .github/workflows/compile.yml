@@ -47,119 +47,297 @@ jobs:
             --target ${{ github.sha }} -R ${{ github.repository }}
 
   macos-limd:
-    name: macos-limd
+    name: macOS universal binaries
     runs-on: ubuntu-24.04
+
     env:
       SDK_URL: https://github.com/phracker/MacOSX-SDKs/releases/download/11.3/MacOSX11.3.sdk.tar.xz
-      SDK_SHA256: cd4f08a75577145b8f05245a2975f7c81401d75e9535dcffbb879ee1deefcbf4
-      OPENSSL_URL: https://www.openssl.org/source/openssl-1.1.1w.tar.gz
-      OPENSSL_SHA256: cf3098950cb4d853ad95c0841f1f9c6d3dc102dccfcacd521d93925208b76ac8
-      LIMD_REPOS: libplist libimobiledevice-glue libtatsu libusbmuxd libimobiledevice libirecovery libideviceactivation ideviceinstaller
+      LIBRESSL_URL: https://mirrors.mit.edu/pub/OpenBSD/LibreSSL/libressl-2.2.7.tar.gz
+      LIBRESSL_VER: "2.2.7"
+
+      LIMD_REPOS: >-
+        libplist
+        libimobiledevice-glue
+        libtatsu
+        libusbmuxd
+        libimobiledevice
+        libirecovery
+        libideviceactivation
+        ideviceinstaller
 
     steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - name: Install dependencies
-        run: sudo apt-get update && sudo apt-get install -y clang lld llvm cmake autoconf automake libtool pkg-config
-
-      - name: Fetch macOS SDK and libraries
-        working-directory: ${{ runner.temp }}
+      - name: Install build dependencies
         run: |
-          curl -fsSL -o sdk.tar.xz "$SDK_URL"
-          curl -fsSL -o openssl.tar.gz "$OPENSSL_URL"
-          sha256sum -c - <<< "$SDK_SHA256  sdk.tar.xz
-          $OPENSSL_SHA256  openssl.tar.gz"
-          tar -xf sdk.tar.xz
-          for repo in $LIMD_REPOS; do
-            git clone --filter=blob:none https://github.com/LukeZGD/$repo
-          done
-          git clone --filter=blob:none https://github.com/nih-at/libzip -b v1.11.4
+          sudo apt-get update
+          sudo apt-get install -y \
+            autoconf \
+            automake \
+            cmake \
+            git \
+            libtool \
+            llvm \
+            lld \
+            make \
+            pkg-config \
+            python3 \
+            unzip \
+            xz-utils \
+            zip
+
+      - name: Download macOS SDK and LibreSSL
+        shell: bash
+        run: |
+          set -e
+
+          dl="$RUNNER_TEMP/downloads"
+          mkdir -p "$dl"
+
+          curl -fL "$SDK_URL" -o "$dl/MacOSX11.3.sdk.tar.xz"
+          mkdir -p "$dl/SDK"
+          tar -xf "$dl/MacOSX11.3.sdk.tar.xz" -C "$dl/SDK"
+
+          curl -fL "$LIBRESSL_URL" -o "$dl/libressl.tar.gz"
+          tar -xf "$dl/libressl.tar.gz" -C "$dl"
+
+          mkdir -p "$dl/libressl/lib"
+
+          stub_base="https://gist.githubusercontent.com/nikias/94c99fd145a75a5104415e5117b0cafa/raw/5209dfbff5a871a14272afe4794e76eb4cf6f062"
+
+          curl -fL "$stub_base/libssl.35.tbd" \
+            -o "$dl/libressl/lib/libssl.35.tbd"
+
+          curl -fL "$stub_base/libcrypto.35.tbd" \
+            -o "$dl/libressl/lib/libcrypto.35.tbd"
 
       - name: Cross-compile
+        shell: bash
         run: |
-          llvm=$(ls -d /usr/lib/llvm-*/bin | sort -V | tail -1)
-          src=$PWD
-          dl=$RUNNER_TEMP
-          sdk=$dl/MacOSX11.3.sdk
-          export AR=$llvm/llvm-ar RANLIB=$llvm/llvm-ranlib LDFLAGS=-fuse-ld=lld
-          for target in x86_64-apple-macos10.11 arm64-apple-macos11.0; do
-            arch=${target%%-*}
-            host=$arch-apple-darwin
-            [[ $arch == arm64 ]] && host=aarch64-apple-darwin
-            prefix=$dl/deps-$arch
-            build=$dl/build-$arch
-            mkdir -p $prefix/lib/pkgconfig $build
-            export CC="$llvm/clang -target $target -isysroot $sdk" CXX="$llvm/clang++ -target $target -isysroot $sdk"
-            export PKG_CONFIG_LIBDIR=$prefix/lib/pkgconfig PKG_CONFIG="pkg-config --static"
-            conf="--host=$host --prefix=$prefix --disable-shared --enable-static"
-            conf+=" ac_cv_func_malloc_0_nonnull=yes ac_cv_func_realloc_0_nonnull=yes"
+          set -euo pipefail
 
-            for pc in zlib:z:1.2.11 libcurl:curl:7.64.1 libxml-2.0:xml2:2.9.4; do
-              IFS=: read name lib ver <<< "$pc"
-              cflags=
-              [[ $name == libxml-2.0 ]] && cflags=-I$sdk/usr/include/libxml2
-              printf 'Name: %s\nDescription: macOS SDK %s\nVersion: %s\nLibs: -l%s\nCflags: %s\n' $name $lib $ver $lib "$cflags" > $prefix/lib/pkgconfig/$name.pc
-            done
+          dl="$RUNNER_TEMP/downloads"
+          sdk="$dl/SDK/MacOSX11.3.sdk"
+          libressl="$dl/libressl-$LIBRESSL_VER"
 
-            tar -xf $dl/openssl.tar.gz -C $build
-            (cd $build/openssl-*
-              ./Configure darwin64-$arch-cc no-shared no-tests no-asm --prefix=$prefix --openssldir=$prefix/ssl CC="$CC"
-              make -j$(nproc) build_libs
-              make install_dev)
+          llvm="$(dirname "$(command -v llvm-lipo)")"
+          lipo="$llvm/llvm-lipo"
+          install_name_tool="$llvm/llvm-install-name-tool"
 
-            cmake -S $dl/libzip -B $build/libzip -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
-              -DCMAKE_SYSTEM_NAME=Darwin -DCMAKE_OSX_SYSROOT=$sdk \
-              -DCMAKE_OSX_ARCHITECTURES=$arch -DCMAKE_OSX_DEPLOYMENT_TARGET=${target##*macos} \
-              -DCMAKE_C_COMPILER=$llvm/clang -DCMAKE_C_COMPILER_TARGET=$target \
-              -DCMAKE_C_FLAGS="-fuse-ld=lld -Wno-unused-command-line-argument" \
-              -DCMAKE_AR=$AR -DCMAKE_RANLIB=$RANLIB -DCMAKE_INSTALL_PREFIX=$prefix \
-              -DCMAKE_FIND_ROOT_PATH="$prefix;$sdk" -DCMAKE_FIND_ROOT_PATH_MODE_PROGRAM=NEVER \
-              -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=ONLY -DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=ONLY \
-              -DBUILD_SHARED_LIBS=OFF -DBUILD_TOOLS=OFF -DBUILD_REGRESS=OFF -DBUILD_OSSFUZZ=OFF \
-              -DBUILD_EXAMPLES=OFF -DBUILD_DOC=OFF -DENABLE_COMMONCRYPTO=OFF -DENABLE_GNUTLS=OFF \
-              -DENABLE_MBEDTLS=OFF -DENABLE_OPENSSL=OFF -DENABLE_LZMA=OFF -DENABLE_ZSTD=OFF
-            make -C $build/libzip -j$(nproc) install
+          if [[ ! -x "$install_name_tool" ]]; then
+            echo "llvm-install-name-tool not found in $llvm"
+            exit 1
+          fi
 
+          ssl="$dl/libressl/lib/libssl.35.tbd"
+          crypto="$dl/libressl/lib/libcrypto.35.tbd"
+
+          openssl_args=(
+            "openssl_CFLAGS=-I$libressl/include"
+            "openssl_LIBS=-Xlinker $ssl -Xlinker $crypto"
+            "openssl_VERSION=$LIBRESSL_VER"
+          )
+
+          for arch in x86_64 arm64; do
+            echo "::group::Building $arch"
+
+            if [[ "$arch" == "x86_64" ]]; then
+              host="x86_64-apple-macos10.11"
+              min_version="10.11"
+            else
+              host="arm64-apple-macos11.0"
+              min_version="11.0"
+            fi
+
+            prefix="$dl/deps-$arch"
+            build="$dl/build-$arch"
+
+            mkdir -p "$prefix" "$build"
+
+            export MACOSX_DEPLOYMENT_TARGET="$min_version"
+            export CC="$llvm/clang --target=$host"
+            export CXX="$llvm/clang++ --target=$host"
+            export AR="$llvm/llvm-ar"
+            export RANLIB="$llvm/llvm-ranlib"
+            export STRIP="$llvm/llvm-strip"
+
+            export CFLAGS="--sysroot=$sdk -arch $arch -mmacosx-version-min=$min_version"
+            export CXXFLAGS="$CFLAGS"
+            export LDFLAGS="--sysroot=$sdk -arch $arch -mmacosx-version-min=$min_version"
+
+            export PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig"
+            export PKG_CONFIG_PATH="$prefix/lib/pkgconfig"
+            export PKG_CONFIG="pkg-config"
+
+            # Build libzip statically.
+            git clone --depth 1 https://github.com/nih-at/libzip.git \
+              "$build/libzip"
+
+            cmake -S "$build/libzip" -B "$build/libzip-build" \
+              -DCMAKE_SYSTEM_NAME=Darwin \
+              -DCMAKE_OSX_SYSROOT="$sdk" \
+              -DCMAKE_OSX_ARCHITECTURES="$arch" \
+              -DCMAKE_OSX_DEPLOYMENT_TARGET="$min_version" \
+              -DCMAKE_C_COMPILER="$llvm/clang" \
+              -DCMAKE_C_COMPILER_TARGET="$host" \
+              -DCMAKE_C_FLAGS="$CFLAGS" \
+              -DCMAKE_EXE_LINKER_FLAGS="$LDFLAGS" \
+              -DCMAKE_INSTALL_PREFIX="$prefix" \
+              -DBUILD_SHARED_LIBS=OFF \
+              -DBUILD_TOOLS=OFF \
+              -DBUILD_REGRESS=OFF
+
+            cmake --build "$build/libzip-build" --parallel
+            cmake --install "$build/libzip-build"
+
+            # Build libimobiledevice dependencies.
             for repo in $LIMD_REPOS; do
-              extra=
-              case $repo in
-                libplist ) extra="--without-cython --without-tests";;
-                libimobiledevice ) extra="--without-cython";;
-              esac
-              cp -R $dl/$repo $build/
-              (cd $build/$repo
-                NOCONFIGURE=1 ./autogen.sh
-                ./configure $conf $extra
-                make -j$(nproc)
-                make install)
+              echo "Building $repo for $arch"
+
+              git clone --depth 1 \
+                "https://github.com/libimobiledevice/$repo.git" \
+                "$build/$repo"
+
+              cd "$build/$repo"
+
+              if [[ -x ./autogen.sh ]]; then
+                ./autogen.sh
+              else
+                autoreconf -fiv
+              fi
+
+              if [[ "$repo" == "libimobiledevice" ]]; then
+                ./configure \
+                  --host="$host" \
+                  --prefix="$prefix" \
+                  --enable-shared \
+                  --disable-static \
+                  "${openssl_args[@]}"
+              else
+                ./configure \
+                  --host="$host" \
+                  --prefix="$prefix" \
+                  --enable-shared \
+                  --disable-static
+              fi
+
+              make -j"$(nproc)"
+              make install
             done
 
-            cp -R $src $build/idevicerestore
-            (cd $build/idevicerestore
-              NOCONFIGURE=1 ./autogen.sh
-              ./configure $conf
-              make -j$(nproc)
-              make install)
+            # Build idevicerestore.
+            git clone --depth 1 \
+              https://github.com/libimobiledevice/idevicerestore.git \
+              "$build/idevicerestore"
+
+            cd "$build/idevicerestore"
+
+            if [[ -x ./autogen.sh ]]; then
+              ./autogen.sh
+            else
+              autoreconf -fiv
+            fi
+
+            ./configure \
+              --host="$host" \
+              --prefix="$prefix" \
+              --enable-shared \
+              --disable-static \
+              "${openssl_args[@]}"
+
+            make -j"$(nproc)"
+            make install
+
+            # Rewrite dylib IDs and internal dependencies.
+            for lib in "$prefix"/lib/*.dylib; do
+              [[ -f "$lib" ]] || continue
+
+              name="${lib##*/}"
+
+              "$install_name_tool" \
+                -id "@loader_path/$name" "$lib"
+
+              for dep in "$prefix"/lib/*.dylib; do
+                [[ -f "$dep" ]] || continue
+
+                dep_name="${dep##*/}"
+
+                "$install_name_tool" \
+                  -change "$prefix/lib/$dep_name" \
+                  "@loader_path/$dep_name" \
+                  "$lib"
+              done
+            done
+
+            # Rewrite executable dependencies to use bin/lib.
+            for bin in "$prefix"/bin/*; do
+              [[ -f "$bin" && -x "$bin" ]] || continue
+
+              for dep in "$prefix"/lib/*.dylib; do
+                [[ -f "$dep" ]] || continue
+
+                dep_name="${dep##*/}"
+
+                "$install_name_tool" \
+                  -change "$prefix/lib/$dep_name" \
+                  "@executable_path/lib/$dep_name" \
+                  "$bin"
+              done
+            done
+
+            echo "::endgroup::"
           done
-          mkdir bin
-          for tool in $dl/deps-x86_64/bin/{afcclient,i*,plistutil}; do
-            tool=${tool##*/}
-            $llvm/llvm-lipo -create $dl/deps-x86_64/bin/$tool $dl/deps-arm64/bin/$tool -output bin/$tool
+
+          # Assemble universal binaries and dylibs.
+          output="$GITHUB_WORKSPACE/bin"
+          mkdir -p "$output/lib"
+
+          x86="$dl/deps-x86_64"
+          arm="$dl/deps-arm64"
+
+          for bin in "$x86"/bin/*; do
+            [[ -f "$bin" && -x "$bin" ]] || continue
+
+            name="${bin##*/}"
+
+            if [[ ! -f "$arm/bin/$name" ]]; then
+              echo "Missing arm64 binary: $name"
+              exit 1
+            fi
+
+            "$lipo" -create \
+              "$x86/bin/$name" \
+              "$arm/bin/$name" \
+              -output "$output/$name"
           done
 
-      - name: Zip libimobiledevice
-        run: zip -r libimobiledevice_macos.zip bin/
+          for lib in "$x86"/lib/*.dylib; do
+            [[ -f "$lib" ]] || continue
 
-      - name: Update latest release
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release view latest -R ${{ github.repository }} >/dev/null 2>&1 ||
-            gh release create latest --title "Latest" --notes "" -R ${{ github.repository }} ||
-            gh release view latest -R ${{ github.repository }} >/dev/null
+            name="${lib##*/}"
 
-          gh release upload latest \
-            libimobiledevice_macos.zip \
-            --clobber -R ${{ github.repository }}
+            if [[ ! -f "$arm/lib/$name" ]]; then
+              echo "Missing arm64 dylib: $name"
+              exit 1
+            fi
+
+            "$lipo" -create \
+              "$x86/lib/$name" \
+              "$arm/lib/$name" \
+              -output "$output/lib/$name"
+          done
+
+          chmod +x "$output"/*
+
+          cd "$GITHUB_WORKSPACE"
+          zip -r libimobiledevice_macos.zip bin
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: libimobiledevice-macos
+          path: libimobiledevice_macos.zip
+          if-no-files-found: error
+          retention-days: 14
+
