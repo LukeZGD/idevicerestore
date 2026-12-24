@@ -53,7 +53,7 @@ jobs:
 
     env:
       SDK_URL: https://github.com/phracker/MacOSX-SDKs/releases/download/11.3/MacOSX11.3.sdk.tar.xz
-      LIBRESSL_URL: https://mirrors.mit.edu/pub/OpenBSD/LibreSSL/libressl-2.2.7.tar.gz
+      LIBRESSL_URL: https://ftp.openbsd.org/pub/OpenBSD/LibreSSL/libressl-2.2.7.tar.gz
       LIBRESSL_VER: "2.2.7"
 
       LIMD_REPOS: >-
@@ -197,7 +197,7 @@ jobs:
               echo "Building $repo for $arch"
 
               git clone --depth 1 \
-                "https://github.com/libimobiledevice/$repo.git" \
+                "https://github.com/LukeZGD/$repo.git" \
                 "$build/$repo"
 
               cd "$build/$repo"
@@ -229,7 +229,7 @@ jobs:
 
             # Build idevicerestore.
             git clone --depth 1 \
-              https://github.com/libimobiledevice/idevicerestore.git \
+              https://github.com/LukeZGD/idevicerestore.git \
               "$build/idevicerestore"
 
             cd "$build/idevicerestore"
