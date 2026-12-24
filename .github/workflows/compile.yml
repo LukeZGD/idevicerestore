@@ -144,10 +144,12 @@ jobs:
             echo "::group::Building $arch"
 
             if [[ "$arch" == "x86_64" ]]; then
-              host="x86_64-apple-macos10.11"
+              host="x86_64-apple-darwin"
+              target="x86_64-apple-macos10.11"
               min_version="10.11"
             else
-              host="arm64-apple-macos11.0"
+              host="aarch64-apple-darwin"
+              target="arm64-apple-macos11.0"
               min_version="11.0"
             fi
 
@@ -157,8 +159,8 @@ jobs:
             mkdir -p "$prefix" "$build"
 
             export MACOSX_DEPLOYMENT_TARGET="$min_version"
-            export CC="$llvm/clang --target=$host -fuse-ld=lld"
-            export CXX="$llvm/clang++ --target=$host -fuse-ld=lld"
+            export CC="$llvm/clang --target=$target -fuse-ld=lld"
+            export CXX="$llvm/clang++ --target=$target -fuse-ld=lld"
             export AR="$llvm/llvm-ar"
             export RANLIB="$llvm/llvm-ranlib"
             export STRIP="$llvm/llvm-strip"
@@ -181,7 +183,7 @@ jobs:
               -DCMAKE_OSX_ARCHITECTURES="$arch" \
               -DCMAKE_OSX_DEPLOYMENT_TARGET="$min_version" \
               -DCMAKE_C_COMPILER="$llvm/clang" \
-              -DCMAKE_C_COMPILER_TARGET="$host" \
+              -DCMAKE_C_COMPILER_TARGET="$target" \
               -DCMAKE_C_FLAGS="$CFLAGS" \
               -DCMAKE_EXE_LINKER_FLAGS="$LDFLAGS" \
               -DCMAKE_INSTALL_PREFIX="$prefix" \
@@ -208,9 +210,13 @@ jobs:
                 autoreconf -fiv
               fi
 
+              build_triplet="$(./config.guess)"
+              echo "Build triplet: $build_triplet"
+              echo "Host triplet: $host"
+
               if [[ "$repo" == "libimobiledevice" ]]; then
                 ./configure \
-                  --build="$(gcc -dumpmachine)" \
+                  --build="$build_triplet" \
                   --host="$host" \
                   --prefix="$prefix" \
                   --enable-shared \
@@ -218,7 +224,7 @@ jobs:
                   "${openssl_args[@]}"
               else
                 ./configure \
-                  --build="$(gcc -dumpmachine)" \
+                  --build="$build_triplet" \
                   --host="$host" \
                   --prefix="$prefix" \
                   --enable-shared \
