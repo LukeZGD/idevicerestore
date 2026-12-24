@@ -122,7 +122,7 @@ jobs:
           sdk="$dl/SDK/MacOSX11.3.sdk"
           libressl="$dl/libressl-$LIBRESSL_VER"
 
-          llvm="$(dirname "$(command -v llvm-lipo)")"
+          llvm=$(ls -d /usr/lib/llvm-*/bin | sort -V | tail -1)
           lipo="$llvm/llvm-lipo"
           install_name_tool="$llvm/llvm-install-name-tool"
 
